@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Clima Lógico (Día y Noche)</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: #2c3e50;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            background-color: #34495e;
+            padding: 20px;
+            border-radius: 10px;
+            max-width: 700px;
+            width: 100%;
+            text-align: center;
+        }
+        button {
+            padding: 10px 20px;
+            background-color: #8e44ad; /* Color morado */
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            border-radius: 5px;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+        button:hover { background-color: #9b59b6; }
+
+        .tabla-clima {
+            width: 100%;
+            margin-top: 20px;
+            border-collapse: collapse;
+        }
+        .tabla-clima th {
+            background-color: #2c3e50;
+            padding: 10px;
+        }
+        .tabla-clima td {
+            padding: 10px;
+            border-bottom: 1px solid #7f8c8d;
+        }
+        
+        /* ETIQUETAS DE CLIMA */
+        .tag {
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 0.9em;
+            display: inline-block;
+            width: 100px; /* Un poco más ancho para 'Despejado' */
+            font-weight: 500;
+        }
+        
+        /* ESTILOS ESPECÍFICOS */
+        .sol { background-color: #f1c40f; color: #d35400; }
+        .nub { background-color: #bdc3c7; color: #2c3e50; }
+        .llu { background-color: #3498db; color: white; }
+        
+        /* NUEVO ESTILO: NOCHE DESPEJADA */
+        .noche-clara { 
+            background-color: #1a252f; 
+            color: #f1c40f; 
+            border: 1px solid #f1c40f; 
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2>🌙 Simulador Día y Noche</h2>
+        <p>Lógica: Mañanas variables -> Tardes de Sol -> Noches Frías</p>
+
+        <label>El día empieza:</label>
+        <select id="climaInicial">
+            <option value="Niebla">🌫️ Niebla</option>
+            <option value="Lluvia">🌧️ Lluvia</option>
+            <option value="Soleado">☀️ Soleado</option>
+        </select>
+        
+        <input type="number" id="numDias" value="5" min="1" max="15" style="width: 50px;">
+        <button onclick="simular()">Ver Pronóstico</button>
+
+        <table class="tabla-clima">
+            <thead>
+                <tr>
+                    <th>Día</th>
+                    <th>Mañana</th>
+                    <th>Tarde</th>
+                    <th>Noche</th>
+                </tr>
+            </thead>
+            <tbody id="tablaCuerpo"></tbody>
+        </table>
+    </div>
+
+    <script>
+        const estados = ["Soleado", "Niebla", "Lluvia"];
+
+        const matrices = {
+            // MAÑANA -> TARDE (Tendencia al Sol)
+            "manana_a_tarde": {
+                "Soleado": { "Soleado": 0.90, "Niebla": 0.10, "Lluvia": 0.00 },
+                "Niebla":  { "Soleado": 0.50, "Niebla": 0.45, "Lluvia": 0.05 },
+                "Lluvia":  { "Soleado": 0.30, "Niebla": 0.50, "Lluvia": 0.10 }
+            },
+            // TARDE -> NOCHE (Tendencia a Lluvia/Niebla)
+            "tarde_a_noche": {
+                "Soleado": { "Soleado": 0.30, "Niebla": 0.50, "Lluvia": 0.20 }, 
+                "Niebla":  { "Soleado": 0.00, "Niebla": 0.50, "Lluvia": 0.50 },
+                "Lluvia":  { "Soleado": 0.00, "Niebla": 0.20, "Lluvia": 0.80 }
+            },
+            // NOCHE -> MAÑANA SIGUIENTE
+            "noche_a_manana": {
+                "Soleado": { "Soleado": 0.50, "Niebla": 0.50, "Lluvia": 0.00 },
+                "Niebla":  { "Soleado": 0.20, "Niebla": 0.30, "Lluvia": 0.50 },
+                "Lluvia":  { "Soleado": 0.10, "Niebla": 0.40, "Lluvia": 0.50 }
+            }
+        };
+
+        function simular() {
+            let estadoActual = document.getElementById("climaInicial").value;
+            const dias = parseInt(document.getElementById("numDias").value);
+            const tabla = document.getElementById("tablaCuerpo");
+            tabla.innerHTML = ""; 
+
+            for (let i = 1; i <= dias; i++) {
+                let manana = estadoActual;
+                let tarde = predecir(manana, "manana_a_tarde");
+                let noche = predecir(tarde, "tarde_a_noche");
+
+                // Aquí pasamos un nuevo parámetro "esNoche" como true/false
+                agregarFila(i, manana, tarde, noche);
+
+                estadoActual = predecir(noche, "noche_a_manana");
+            }
+        }
+
+        function predecir(origen, matriz) {
+            const probs = matrices[matriz][origen];
+            const r = Math.random();
+            let acc = 0;
+            for (let e of estados) {
+                acc += probs[e];
+                if (r <= acc) return e;
+            }
+            return estados[0];
+        }
+
+        function agregarFila(dia, m, t, n) {
+            const tabla = document.getElementById("tablaCuerpo");
+            const fila = document.createElement("tr");
+            
+            // Fíjate en el tercer fmt(n, true). El "true" indica que ES DE NOCHE.
+            fila.innerHTML = `
+                <td><strong>${dia}</strong></td>
+                <td>${fmt(m, false)}</td>
+                <td>${fmt(t, false)}</td>
+                <td>${fmt(n, true)}</td> 
+            `;
+            tabla.appendChild(fila);
+        }
+
+        // Función formatear (fmt) actualizada para cambiar el texto
+        function fmt(clima, esNoche) {
+            let clase = "";
+            let icono = "";
+            let texto = clima;
+
+            if(clima === "Soleado") {
+                if(esNoche) {
+                    // CAMBIO VISUAL: Si es "Soleado" pero es de noche -> "Despejado"
+                    clase = "noche-clara";
+                    icono = "🌙";
+                    texto = "Despejado";
+                } else {
+                    clase = "sol";
+                    icono = "☀️";
+                }
+            }
+            if(clima === "Niebla") { clase = "nub"; icono = "🌫️"; }
+            if(clima === "Lluvia") { clase = "llu"; icono = "🌧️"; }
+            
+            return `<span class="tag ${clase}">${icono} ${texto}</span>`;
+        }
+    </script>
+</body>
+</html>
